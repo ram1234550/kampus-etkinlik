@@ -421,6 +421,36 @@ figure img {
   font-weight: bold;
 }
 
+/* Giriş yapan kullanıcı: menünün sağında ad + Çıkış */
+.menu-kullanici {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+  color: var(--renk-acik);
+}
+
+.menu .cikis {
+  width: auto;
+  min-height: 0;
+  padding: 0.35rem 0.75rem;
+  color: var(--renk-acik);
+  background: transparent;
+  border: 1px solid var(--renk-acik);
+}
+
+/* İstek sürerken kilitli düğme */
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.baskasina-ait {
+  color: var(--renk-yazi);
+  opacity: 0.7;
+  font-size: 0.9rem;
+}
+
 header.site-baslik {
   padding-bottom: 0;
 }
