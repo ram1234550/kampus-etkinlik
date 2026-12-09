@@ -1,20 +1,24 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import type { Category, EventFormData, EventFormErrors } from "../../types/campus-event";
 import { validateEvent } from "../../utils/validate-event";
+import { getErrorMessage } from "../../api/client";
 
 const categories: Category[] = ["Seminer", "Atölye", "Söyleşi", "Yarışma"];
 
 interface EventFormProps {
   initialData: EventFormData;
   submitText: string;
-  onSubmit: (data: EventFormData) => void;
+  onSubmit: (data: EventFormData) => Promise<void>;
 }
 
-// Form kaydetmeyi bilmez; veriyi sayfaya verir
+// Form kaydetmeyi bilmez; veriyi sayfaya verir ve sonucu bekler
 function EventForm({ initialData, submitText, onSubmit }: EventFormProps) {
   const [data, setData] = useState<EventFormData>(initialData);
   const [errors, setErrors] = useState<EventFormErrors>({});
+  const [serverError, setServerError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const busy = useRef(false); // çift tıklamada ikinci istek gitmesin
 
   // Tek handleChange bütün alanlara yeter: name'e bakar
   function handleChange(
@@ -23,15 +27,32 @@ function EventForm({ initialData, submitText, onSubmit }: EventFormProps) {
     setData({ ...data, [e.target.name]: e.target.value });
   }
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (busy.current) return;
     const found = validateEvent(data);
     setErrors(found);
-    if (Object.keys(found).length === 0) onSubmit(data);
+    if (Object.keys(found).length > 0) return;
+
+    busy.current = true;
+    setSubmitting(true);
+    setServerError("");
+    try {
+      await onSubmit(data); // başarılıysa sayfa yönlendirir
+    } catch (err) {
+      // 400, 401, 403...: mesaj formun üstünde, yazılanlar silinmez
+      setServerError(getErrorMessage(err));
+    } finally {
+      busy.current = false;
+      setSubmitting(false);
+    }
   }
 
   return (
     <form className="form" noValidate onSubmit={handleSubmit}>
+      {serverError && (
+        <p className="mesaj mesaj-hata" role="alert">{serverError}</p>
+      )}
       <p>
         <label htmlFor="title">Etkinlik Adı</label>
         <input id="title" name="title" value={data.title} onChange={handleChange}
@@ -81,7 +102,9 @@ function EventForm({ initialData, submitText, onSubmit }: EventFormProps) {
           onChange={handleChange} aria-invalid={errors.description ? true : undefined} />
         <span className="hata-metni">{errors.description}</span>
       </p>
-      <button type="submit">{submitText}</button>
+      <button type="submit" disabled={submitting}>
+        {submitting ? "Gönderiliyor…" : submitText}
+      </button>
     </form>
   );
 }

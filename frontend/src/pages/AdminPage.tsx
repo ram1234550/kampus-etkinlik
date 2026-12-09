@@ -1,13 +1,23 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
+import { getErrorMessage } from "../api/client";
+import { useAuth } from "../context/AuthContext";
 import { useEvents } from "../context/EventsContext";
+import type { CampusEvent } from "../types/campus-event";
 import { formatDate } from "../utils/format-date";
 
 function AdminPage() {
-  const { events, deleteEvent } = useEvents();
+  const { events, loading, error, deleteEvent } = useEvents();
+  const { user } = useAuth();
+  const [actionError, setActionError] = useState("");
 
-  function handleDelete(id: string, title: string) {
-    if (window.confirm(`"${title}" silinsin mi?`)) {
-      deleteEvent(id);
+  async function handleDelete(event: CampusEvent) {
+    if (!window.confirm(`"${event.title}" silinsin mi?`)) return;
+    setActionError("");
+    try {
+      await deleteEvent(event._id); // önce API, sonra state
+    } catch (err) {
+      setActionError(getErrorMessage(err)); // 403 -> "Bu etkinlik size ait değil."
     }
   }
 
@@ -17,8 +27,13 @@ function AdminPage() {
       <p>
         <Link className="buton" to="/admin/new">+ Yeni etkinlik</Link>
       </p>
+      {actionError && <p className="mesaj mesaj-hata" role="alert">{actionError}</p>}
 
-      {events.length === 0 ? (
+      {loading ? (
+        <p className="sonuc">Yükleniyor…</p>
+      ) : error ? (
+        <p className="mesaj mesaj-hata" role="alert">{error}</p>
+      ) : events.length === 0 ? (
         <p className="sonuc">Henüz etkinlik yok.</p>
       ) : (
         <table className="tablo">
@@ -32,19 +47,26 @@ function AdminPage() {
           </thead>
           <tbody>
             {events.map((event) => (
-              <tr key={event.id}>
+              <tr key={event._id}>
                 <td data-baslik="Etkinlik">{event.title}</td>
                 <td data-baslik="Tarih">{formatDate(event.date)}</td>
                 <td data-baslik="Kategori">{event.category}</td>
                 <td className="islemler">
-                  <Link className="buton" to={`/admin/${event.id}/edit`}>Düzenle</Link>
-                  <button
-                    type="button"
-                    className="buton buton-sil"
-                    onClick={() => handleDelete(event.id, event.title)}
-                  >
-                    Sil
-                  </button>
+                  {/* Düğmeler yalnızca sahibine; asıl kontrol backend'de (403) */}
+                  {user?._id === event.owner ? (
+                    <>
+                      <Link className="buton" to={`/admin/${event._id}/edit`}>Düzenle</Link>
+                      <button
+                        type="button"
+                        className="buton buton-sil"
+                        onClick={() => handleDelete(event)}
+                      >
+                        Sil
+                      </button>
+                    </>
+                  ) : (
+                    <span className="baskasina-ait">Başkasına ait</span>
+                  )}
                 </td>
               </tr>
             ))}

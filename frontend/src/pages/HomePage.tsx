@@ -1,17 +1,33 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import EventList from "../components/events/EventList";
-import { useEvents } from "../context/EventsContext";
+import { getUpcomingEvents } from "../api/event-service";
+import { getErrorMessage } from "../api/client";
+import type { CampusEvent } from "../types/campus-event";
 
 function HomePage() {
-  const { events } = useEvents();
-  const upcoming = [...events]
-    .sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`))
-    .slice(0, 2);
+  const [events, setEvents] = useState<CampusEvent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  // Yaklaşanlar backend'den: GET /events/upcoming (tarihe göre sıralı gelir)
+  useEffect(() => {
+    getUpcomingEvents()
+      .then(setEvents)
+      .catch((err) => setError(getErrorMessage(err)))
+      .finally(() => setLoading(false));
+  }, []);
 
   return (
     <>
-      <h2 className="bolum-baslik">Yaklaşan 2 Etkinlik</h2>
-      <EventList events={upcoming} />
+      <h2 className="bolum-baslik">Yaklaşan Etkinlikler</h2>
+      {loading ? (
+        <p className="sonuc">Yükleniyor…</p>
+      ) : error ? (
+        <p className="mesaj mesaj-hata" role="alert">{error}</p>
+      ) : (
+        <EventList events={events.slice(0, 3)} />
+      )}
       <p>
         <Link className="buton" to="/events">Tüm etkinlikleri gör</Link>
       </p>

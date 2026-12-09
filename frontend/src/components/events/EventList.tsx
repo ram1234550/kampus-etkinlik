@@ -14,7 +14,7 @@ function EventList({ events, emptyText = "Henüz etkinlik yok." }: EventListProp
   return (
     <div className="kartlar">
       {events.map((event) => (
-        <EventCard key={event.id} event={event} />
+        <EventCard key={event._id} event={event} />
       ))}
     </div>
   );
