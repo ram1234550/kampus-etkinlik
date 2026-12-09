@@ -3,7 +3,7 @@ import { Event } from "../models/event-model.js";
 import { todayStart } from "../utils/date.js";
 
 // Değiştirilmesine izin verilmeyen alanlar
-const KORUNAN_ALANLAR = ["_id", "createdAt", "updatedAt", "__v"];
+const KORUNAN_ALANLAR = ["_id", "createdAt", "updatedAt", "__v", "owner"];
 
 // Aynı 404 tek yerde
 function notFound(res) {
@@ -13,6 +13,15 @@ function notFound(res) {
 // Schema kuralı (ValidationError) ya da yanlış tip/tarih (CastError) -> 400
 function isBadInput(err) {
   return err.name === "ValidationError" || err.name === "CastError";
+}
+
+function forbidden(res) {
+  return res.status(403).json({ error: { message: "You are not the owner of this event" } });
+}
+
+// owner ObjectId, req.user.id metin: önce ikisini de metne çevir
+function isOwner(event, userId) {
+  return event.owner.toString() === String(userId);
 }
 
 // GET /events  (?search=git&category=Atölye isteğe bağlı)
@@ -58,7 +67,8 @@ export async function getEventById(req, res, next) {
 // POST /events
 export async function createEvent(req, res, next) {
   try {
-    const event = await Event.create(req.body ?? {});
+    // Önce body, SONRA owner: body'deki sahte owner ezilir
+    const event = await Event.create({ ...(req.body ?? {}), owner: req.user.id });
     res.status(201).json(event);
   } catch (err) {
     if (isBadInput(err)) {
@@ -68,7 +78,7 @@ export async function createEvent(req, res, next) {
   }
 }
 
-// PATCH /events/:id  (sadece gönderilen alanlar değişir)
+// PATCH /events/:id  (sadece gönderilen alanlar değişir, sadece sahibi)
 export async function updateEvent(req, res, next) {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) return notFound(res);
@@ -85,6 +95,11 @@ export async function updateEvent(req, res, next) {
         .json({ error: { message: `${korunan.join(", ")} cannot be changed` } });
     }
 
+    // Önce bul (404), sonra sahibine bak (403), sonra güncelle
+    const existing = await Event.findById(req.params.id);
+    if (!existing) return notFound(res);
+    if (!isOwner(existing, req.user.id)) return forbidden(res);
+
     const event = await Event.findByIdAndUpdate(req.params.id, body, {
       returnDocument: "after", // güncellenmiş kaydı döndür
       runValidators: true, // schema kuralları burada da çalışsın
@@ -99,12 +114,14 @@ export async function updateEvent(req, res, next) {
   }
 }
 
-// DELETE /events/:id  (204: gövde yok)
+// DELETE /events/:id  (204: gövde yok, sadece sahibi)
 export async function deleteEvent(req, res, next) {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) return notFound(res);
-    const event = await Event.findByIdAndDelete(req.params.id);
+    const event = await Event.findById(req.params.id);
     if (!event) return notFound(res); // ikinci silme de buraya
+    if (!isOwner(event, req.user.id)) return forbidden(res);
+    await event.deleteOne();
     res.status(204).end();
   } catch (err) {
     next(err);
