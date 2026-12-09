@@ -6,7 +6,8 @@ import eventRoutes from "./routes/event-routes.js";
 const app = express();
 
 // Middleware: her istek route'a gelmeden önce buradan geçer
-app.use(cors()); // frontend (5173) istek atabilsin
+// Sadece kendi frontend adresimize izin ver (CORS_ORIGIN, örn. http://localhost:5173)
+app.use(cors({ origin: process.env.CORS_ORIGIN }));
 app.use(express.json()); // JSON body -> req.body
 
 // Sunucu ayakta mı?

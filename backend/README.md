@@ -20,6 +20,7 @@ npm run dev            # http://localhost:3000
 | `MONGODB_URI` | `mongodb://127.0.0.1:27017/kampus` | Veritabanı adresi; sonunda veritabanı adı `/kampus` |
 | `JWT_SECRET` | uzun rastgele değer | Token'ları imzalayan gizli anahtar; yoksa sunucu açılmaz |
 | `JWT_EXPIRES_IN` | `1h` | Token'ın geçerlilik süresi |
+| `CORS_ORIGIN` | `http://localhost:5173` | İstek atmasına izin verilen tek frontend adresi |
 
 Gerçek adres (MongoDB Atlas, şifreli) ve gerçek `JWT_SECRET` sadece `.env` dosyasındadır; `.env` GitHub'a gönderilmez. `.env.example` yalnızca yer tutucu değer içerir.
 
