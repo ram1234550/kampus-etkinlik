@@ -8,14 +8,17 @@ export async function connectDatabase() {
     throw new Error("MONGODB_URI tanımlı değil");
   }
 
-  // Atlas (mongodb+srv) adresi SRV kaydıyla çözülür. Bazı ağlarda ve
-  // Windows'ta varsayılan DNS bu sorguyu yanıtlamıyor (querySrv EBADRESP);
-  // bu yüzden SRV sorguları için genel DNS sunucuları kullanılır.
-  if (uri.startsWith("mongodb+srv://")) {
+  // Atlas (mongodb+srv) adresi SRV kaydıyla çözülür. Ağa göre bu sorgu
+  // bazen sistem DNS'inde (querySrv EBADRESP), bazen genel DNS'te
+  // (querySrv ETIMEOUT) başarısız oluyor: önce sistem DNS'i, olmazsa genel DNS.
+  const opts = { serverSelectionTimeoutMS: 10000 };
+  try {
+    await mongoose.connect(uri, opts);
+  } catch (err) {
+    if (!uri.startsWith("mongodb+srv://") || !String(err.message).includes("querySrv")) throw err;
     dns.setServers(["8.8.8.8", "1.1.1.1"]);
+    await mongoose.connect(uri, opts);
   }
-
-  await mongoose.connect(uri);
 
   // uri yazdırılmaz (içinde şifre var); sadece host ve veritabanı adı
   const { host, name } = mongoose.connection;
